@@ -33,15 +33,20 @@ return [
 
             'enabled' => (bool) env('SOCIAL_INSTAGRAM_ENABLED', false),
 
-            // The Meta app behind the Instagram Login tokens. The app secret is
-            // only needed to exchange/refresh a long-lived token.
+            // The Meta app behind the Instagram Login tokens. No call in this
+            // package reads them: renewal needs no secret, and Meta asks for it
+            // only when a short-lived token is exchanged for a long-lived one.
             'app_id' => env('SOCIAL_INSTAGRAM_APP_ID', ''),
             'app_secret' => env('SOCIAL_INSTAGRAM_APP_SECRET', ''),
 
-            // Instagram Login (graph.instagram.com), NOT the Facebook-login
-            // Graph host: the token shape (IGAA…) and the deletion behaviour
-            // differ between the two, and only this host accepts our tokens.
+            // Instagram Login's host, asked first with every token.
             'api_base' => 'https://graph.instagram.com/v23.0',
+
+            // Facebook Login's host, for a token Instagram's host cannot parse,
+            // such as a Business system user's: the same request is sent here
+            // once, and the token stays here once Facebook reads it. Blank turns
+            // the fallback off.
+            'facebook_api_base' => 'https://graph.facebook.com/v23.0',
 
             // Meta PULLS the media from a public URL, so a container can sit in
             // IN_PROGRESS for a while on a long video.

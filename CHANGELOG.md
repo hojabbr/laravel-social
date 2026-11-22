@@ -3,6 +3,26 @@
 Semantic Versioning. Below `1.0.0` a breaking change lands in a new minor, so pin with `^0.6` and read
 this file before moving between minors.
 
+## 0.8.0 — 2026-11-22
+
+### Added
+
+- Instagram on a Facebook Login token, the kind a Business system user holds. Instagram's host answers
+  such a token with `190`, "Cannot parse access token", before doing anything, so the client sends the
+  same request once more to `facebook_api_base` (`https://graph.facebook.com/v23.0`, blank turns it
+  off) and keeps the token there once Facebook reads it. Publishing, reads, insights and comment writes
+  are the same calls on both hosts. `InstagramClient::usesFacebookLogin()` says which host a token
+  has been read on.
+- `Credentials::$renewed`: false when the network confirmed the token as it stands. A Facebook Login
+  token has no renewal endpoint and a system user's never expires, so `refresh()` reads the account
+  back on it and returns it unrenewed with no expiry; `credentials()` on every driver is a read and
+  says so.
+
+### Changed
+
+- Instagram's `health()` no longer reports `accountType`: Facebook's host has no `account_type` field
+  and refuses the whole read for naming it.
+
 ## 0.7.5 — 2026-11-13
 
 ### Changed

@@ -2,6 +2,7 @@
 
 namespace Hojabbr\Social\Drivers\Instagram;
 
+use Closure;
 use Hojabbr\Social\Support\Payload;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -9,10 +10,19 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The HTTP seam for graph.instagram.com — Instagram Login, not the
- * Facebook-login Graph host. Which host matters: the token shape (IGAA…), the
- * available fields and the deletion behaviour all differ between the two, and
- * only this one accepts our tokens.
+ * The HTTP seam for both Graph hosts an Instagram professional account answers
+ * on: graph.instagram.com for an Instagram Login token, and graph.facebook.com
+ * for a Facebook Login token, the one a Business system user holds.
+ *
+ * The token decides the host, and nothing in its shape settles which: Instagram's
+ * host has accepted tokens beginning `EAA…`, the prefix Facebook's own carry, and
+ * refuses a system user's `EAA…` token as unreadable. Instagram's host answers a
+ * token it cannot read with `190 Invalid OAuth access token -
+ * Cannot parse access token`, before it has done anything, so the same request is
+ * sent once more to Facebook's host, and a token Facebook reads is sent there
+ * from then on ({@see self::send()}). The container ladder, the reads and the
+ * comment writes are the same calls on both hosts, addressed to the same
+ * Instagram user id.
  *
  * No SDK: the whole publishing path is four calls and two reads, and a Graph SDK
  * would be a large dependency to own six URLs.
@@ -25,9 +35,17 @@ use Illuminate\Support\Facades\Http;
  */
 class InstagramClient
 {
+    /**
+     * The tokens Instagram's host could not read and Facebook's host did, by digest.
+     *
+     * @var array<string, true>
+     */
+    private array $facebookTokens = [];
+
     public function __construct(
         private readonly string $baseUrl,
         private readonly int $timeout = 60,
+        private readonly ?string $facebookBaseUrl = null,
     ) {}
 
     /**
@@ -37,7 +55,7 @@ class InstagramClient
      */
     public function post(string $path, array $payload, string $token): Response
     {
-        return $this->request($token)->asForm()->post($this->url($path), $payload);
+        return $this->send($token, fn (string $base): Response => $this->request($token)->asForm()->post($this->url($base, $path), $payload));
     }
 
     /**
@@ -47,7 +65,7 @@ class InstagramClient
      */
     public function get(string $path, array $query, string $token): Response
     {
-        return $this->request($token)->get($this->url($path), $query);
+        return $this->send($token, fn (string $base): Response => $this->request($token)->get($this->url($base, $path), $query));
     }
 
     /**
@@ -55,7 +73,7 @@ class InstagramClient
      */
     public function delete(string $path, string $token): Response
     {
-        return $this->request($token)->delete($this->url($path));
+        return $this->send($token, fn (string $base): Response => $this->request($token)->delete($this->url($base, $path)));
     }
 
     /**
@@ -81,7 +99,19 @@ class InstagramClient
      */
     public function getWithTokenInQuery(string $path, array $query, string $token): Response
     {
-        return $this->pending()->get($this->url($path), [...$query, 'access_token' => $token]);
+        return $this->send($token, fn (string $base): Response => $this->pending()->get($this->url($base, $path), [...$query, 'access_token' => $token]));
+    }
+
+    /**
+     * Whether this token is a Facebook Login token, learned from the first request
+     * Instagram's host could not read and Facebook's host did. False until then,
+     * so the answer can change after any request made with the token.
+     *
+     * @phpstan-impure
+     */
+    public function usesFacebookLogin(string $token): bool
+    {
+        return isset($this->facebookTokens[self::digest($token)]);
     }
 
     /**
@@ -132,9 +162,69 @@ class InstagramClient
         return $code === 368 || ($code === 9 && ($error['type'] ?? null) === 'OAuthException');
     }
 
-    private function url(string $path): string
+    /**
+     * Send a request to the host that reads this token.
+     *
+     * A token Facebook's host has read before goes straight there. Otherwise the
+     * request goes to the configured host, and when that host cannot parse the
+     * token at all, the same request goes once more to Facebook's host: nothing
+     * was done on a token that was never read, so a publish is safe to send again.
+     * Facebook's answer stands, and the token is remembered, unless Facebook cannot
+     * parse it either, in which case the first host's refusal is returned as it
+     * came. A transport failure on either host is the caller's, as it was.
+     *
+     * @param  Closure(string): Response  $call  the request, given the host's base URL
+     *
+     * @throws ConnectionException
+     */
+    private function send(string $token, Closure $call): Response
     {
-        return rtrim($this->baseUrl, '/').'/'.ltrim($path, '/');
+        $facebook = $this->facebookBaseUrl === null || $this->facebookBaseUrl === '' || rtrim($this->facebookBaseUrl, '/') === rtrim($this->baseUrl, '/')
+            ? null
+            : $this->facebookBaseUrl;
+
+        if ($facebook !== null && $this->usesFacebookLogin($token)) {
+            return $call($facebook);
+        }
+
+        $response = $call($this->baseUrl);
+
+        if ($facebook === null || ! self::cannotParseToken($response)) {
+            return $response;
+        }
+
+        $answer = $call($facebook);
+
+        if (self::cannotParseToken($answer)) {
+            return $response;
+        }
+
+        $this->facebookTokens[self::digest($token)] = true;
+
+        return $answer;
+    }
+
+    /**
+     * Whether the host refused the token as unreadable, rather than as expired,
+     * revoked or short of a permission: `190`, "Cannot parse access token".
+     */
+    private static function cannotParseToken(Response $response): bool
+    {
+        $error = $response->json('error');
+
+        return is_array($error)
+            && Payload::int($error['code'] ?? null) === 190
+            && str_contains(Payload::string($error['message'] ?? null), 'Cannot parse access token');
+    }
+
+    private static function digest(string $token): string
+    {
+        return hash('sha256', $token);
+    }
+
+    private function url(string $base, string $path): string
+    {
+        return rtrim($base, '/').'/'.ltrim($path, '/');
     }
 
     private function request(string $token): PendingRequest

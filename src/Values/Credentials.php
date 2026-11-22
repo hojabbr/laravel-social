@@ -14,10 +14,17 @@ use Illuminate\Support\Carbon;
  */
 final readonly class Credentials
 {
+    /**
+     * @param  bool  $renewed  false when the network confirmed the token as it stands
+     *                         rather than issuing or extending one: a token that never
+     *                         expires has nothing to renew, and a caller reporting it
+     *                         "renewed" would claim a rotation that never happened
+     */
     public function __construct(
         public string $accessToken,
         public ?string $refreshToken = null,
         public ?Carbon $expiresAt = null,
+        public bool $renewed = true,
     ) {}
 
     /**

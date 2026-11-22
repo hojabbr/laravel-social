@@ -22,7 +22,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Sleep;
 
 /**
- * Instagram, through the Content Publishing API on Instagram Login.
+ * Instagram, through the Content Publishing API, on an Instagram Login token
+ * (graph.instagram.com) or a Facebook Login one (graph.facebook.com), such as a
+ * Business system user's. The client finds the host a token is read on
+ * ({@see InstagramClient::send()}); every call below is the same on both.
  *
  * Publishing is a container ladder, not an upload: we hand Instagram a public
  * URL, it FETCHES the file itself, and only then is there something to publish.
@@ -41,8 +44,9 @@ use Illuminate\Support\Sleep;
  * classic duplicate-on-a-public-account bug.
  *
  * SupportsDeletion is deliberately NOT implemented: `DELETE /{ig-media-id}`
- * answers "This api only supports Instagram API with Facebook login only" on this
- * token type, so a retraction path has to surface the permalink for a human
+ * answers "This api only supports Instagram API with Facebook login only" on an
+ * Instagram Login token, and a delete on a Facebook Login token has never been
+ * made here, so a retraction path has to surface the permalink for a human
  * rather than believe a delete it never made.
  *
  * SupportsComments IS implemented, and the pair is not a contradiction: a
@@ -61,7 +65,7 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
     /** A carousel takes 2-10 children. */
     private const CAROUSEL_MAX = 10;
 
-    /** Long-lived Instagram user tokens last 60 days and refresh in place. */
+    /** Long-lived Instagram Login tokens last 60 days and refresh in place. */
     private const TOKEN_LIFETIME_DAYS = 60;
 
     /**
@@ -145,13 +149,14 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
             }
 
             $configured = true;
-            $profile = $this->read($account, $account->id, ['fields' => 'id,username,account_type,media_count']);
+            // Fields both hosts serve: `account_type` exists only on Instagram's,
+            // and Facebook's refuses the whole read for naming it.
+            $profile = $this->read($account, $account->id, ['fields' => 'id,username,media_count']);
 
             $details[$key] = [
                 'configured' => true,
                 'id' => $account->id,
                 'username' => $profile['username'] ?? $account->handle,
-                'accountType' => $profile['account_type'] ?? null,
                 'mediaCount' => $profile['media_count'] ?? null,
                 'error' => $profile === [] ? 'Could not read the account back from Instagram.' : null,
             ];
@@ -515,7 +520,7 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
         // `expires_in` is only reported by the refresh/debug endpoints, so a
         // plain read cannot know the expiry — and guessing one would be worse
         // than admitting it. The refresh path fills it in.
-        return new Credentials($account->token);
+        return new Credentials($account->token, renewed: false);
     }
 
     /**
@@ -526,11 +531,18 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
      * Through {@see InstagramClient::getWithTokenInQuery()}, not the ordinary
      * reader: this is the one endpoint here that takes the token as a query
      * parameter and rejects it as a header.
+     *
+     * A Facebook Login token has no such endpoint, and a system user's never
+     * expires, so it is confirmed rather than renewed ({@see self::confirmed()}).
      */
     public function refresh(Account $account): ?Credentials
     {
         if ($account->token === null) {
             return null;
+        }
+
+        if ($this->client()->usesFacebookLogin($account->token)) {
+            return $this->confirmed($account, $account->token);
         }
 
         try {
@@ -539,6 +551,12 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
             ], $account->token);
         } catch (ConnectionException) {
             return null;
+        }
+
+        // The renewal itself is how a Facebook Login token is told apart, the
+        // first time this process sees it.
+        if (! $response->successful() && $this->client()->usesFacebookLogin($account->token)) {
+            return $this->confirmed($account, $account->token);
         }
 
         $token = $response->successful() ? $response->json('access_token') : null;
@@ -555,6 +573,26 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
                 ? Carbon::now()->addSeconds((int) $seconds)
                 : Carbon::now()->addDays(self::TOKEN_LIFETIME_DAYS),
         );
+    }
+
+    /**
+     * A Facebook Login token, confirmed as it stands: the account read back on
+     * it, or null when Facebook refused it.
+     *
+     * No expiry is reported, because none is known: a system user's token never
+     * expires, and the one Graph call that reports an expiry (`debug_token`) needs
+     * the Meta app's own token, which this driver does not hold. A Facebook user
+     * token that does expire shows here as live until the day it is refused.
+     */
+    private function confirmed(Account $account, string $token): ?Credentials
+    {
+        try {
+            $response = $this->client()->get($account->id, ['fields' => 'id'], $token);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        return $response->successful() ? new Credentials($token, renewed: false) : null;
     }
 
     // -----------------------------------------------------------------
@@ -767,7 +805,10 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
 
     public function client(): InstagramClient
     {
-        return $this->client ??= new InstagramClient($this->text('api_base', 'https://graph.instagram.com/v23.0'));
+        return $this->client ??= new InstagramClient(
+            $this->text('api_base', 'https://graph.instagram.com/v23.0'),
+            facebookBaseUrl: $this->text('facebook_api_base', 'https://graph.facebook.com/v23.0'),
+        );
     }
 
     public function setClient(InstagramClient $client): self
@@ -778,12 +819,11 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
     }
 
     /**
-     * Instagram's own refusal text for a delete attempt, kept as a method rather
-     * than a comment so a caller can show the reason it is not offering the
-     * button. See the class docblock: this token type cannot delete.
+     * Why no delete is offered, kept as a method rather than a comment so a caller
+     * can show the reason it is not offering the button. See the class docblock.
      */
     public function deletionUnavailableReason(): string
     {
-        return 'Instagram does not allow deleting a post through the API on an Instagram-Login token; remove it from the app or from instagram.com.';
+        return 'This driver does not delete Instagram posts through the API (an Instagram Login token cannot); remove it from the app or from instagram.com.';
     }
 }

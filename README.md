@@ -197,10 +197,12 @@ the optional contracts your network supports, and add a network entry naming the
 
 ## Network notes
 
-- **Instagram** (Instagram Login, `graph.instagram.com`): container, poll, publish, permalink. Meta pulls
-  media, containers expire in 24 hours, `image_url` must be JPEG, at most 5 hashtags inside the
-  2200-character caption. Read `publishingLimit()` before a burst. Token renewal sends the token in the
-  query string.
+- **Instagram** (Instagram Login, `graph.instagram.com`, or Facebook Login, `graph.facebook.com`):
+  container, poll, publish, permalink. Meta pulls media, containers expire in 24 hours, `image_url`
+  must be JPEG, at most 5 hashtags inside the 2200-character caption. Read `publishingLimit()` before a
+  burst. Token renewal sends the token in the query string. A token Instagram's host cannot parse (a
+  Business system user's) is sent to `facebook_api_base` and stays there; it is confirmed nightly
+  rather than renewed, since it never expires.
 - **YouTube**: OAuth refresh, resumable upload (the session URI is in the `Location` header), thumbnail,
   reads. `access_type=offline` plus `prompt=consent` returns a refresh token. Deletion needs the
   `youtube.force-ssl` scope. An unaudited Google Cloud project uploads as private only.

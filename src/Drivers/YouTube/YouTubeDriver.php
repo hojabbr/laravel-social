@@ -635,6 +635,7 @@ class YouTubeDriver extends BaseDriver implements ProvidesAnalytics, RefreshesTo
             accessToken: $token['access_token'],
             refreshToken: $refreshToken,
             expiresAt: Carbon::now()->addSeconds($token['expires_in']),
+            renewed: false,
         );
     }
 
