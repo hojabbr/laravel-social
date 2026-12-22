@@ -1,6 +1,6 @@
 # Changelog
 
-Semantic Versioning. Below `1.0.0` a breaking change lands in a new minor, so pin with `^0.6` and read
+Semantic Versioning. Below `1.0.0` a breaking change lands in a new minor, so pin with `^0.8` and read
 this file before moving between minors.
 
 ## 0.8.0 — 2026-11-22
