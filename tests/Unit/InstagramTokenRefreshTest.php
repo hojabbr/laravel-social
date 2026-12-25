@@ -7,20 +7,6 @@ use Illuminate\Support\Facades\Http;
 /**
  * Renewing the sixty-day token, and the one wire detail that decides whether it
  * works at all.
- *
- * `refresh_access_token` is an OAuth operation wearing a Graph URL: the token is
- * the SUBJECT of the call, not the authentication for it, so Meta reads it only
- * from the query string and answers a Bearer header with `400 IGApiException
- * code 100 — The parameter access_token is required`.
- *
- * Nothing above the driver can tell that refusal from the one a genuinely dead
- * token earns. Both arrive as "the network refused the renewal", which reads as
- * an account needing a human to re-authorise — and because an Instagram
- * long-lived token is renewable ONLY while it is still valid, believing that
- * report is how a live account walks into a hard stop at sixty days. Hence a
- * test that asserts the SHAPE of the request rather than only the outcome: the
- * outcome was already testable and would have passed on a fake that answers
- * anything.
  */
 function refreshDriver(): InstagramDriver
 {

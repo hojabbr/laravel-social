@@ -14,18 +14,16 @@ use Illuminate\Support\Facades\Http;
  * The transport for the YouTube Data API, YouTube Analytics and Google's OAuth
  * token endpoint. No SDK: the whole path is an OAuth refresh, two upload calls,
  * a thumbnail POST and two reads, and `google/apiclient` is a large dependency
- * (with its own HTTP stack) to own six URLs.
+ * (with its own HTTP stack) to own six URLs. Two things live here rather than
+ * in the driver:
  *
- * Two things live here rather than in the driver:
- *
- *  - The ACCESS TOKEN. It lasts an hour, the refresh token is open-ended, and a
- *    driver that refreshed per call would burn a request on every publish. It is
- *    cached under a hash of the refresh token, so rotating the refresh token
- *    invalidates the cache by construction instead of by remembering to flush.
- *  - The resumable UPLOAD, whose two halves have to stay together: the session
- *    URI arrives in a `Location` RESPONSE HEADER, not in the body, and the second
- *    call PUTs the bytes to that URI with no `Content-Range` (a whole-file PUT
- *    needs none, and sending one invites a 308 dance we do not implement).
+ * - The ACCESS TOKEN. It lasts an hour, the refresh token is open-ended, and a
+ *   driver that refreshed per call would burn a request on every publish.
+ * - The resumable UPLOAD, whose two halves have to stay together: the session
+ *   URI arrives in a `Location` RESPONSE HEADER, not in the body, and the
+ *   second call PUTs the bytes to that URI with no `Content-Range` (a
+ *   whole-file PUT needs none, and sending one invites a 308 dance we do not
+ *   implement).
  *
  * Nothing here throws except ConnectionException, which the driver reads as "we
  * never heard back" and maps to the Unknown outcome.
@@ -52,14 +50,7 @@ class YouTubeClient
     // OAuth
     // -----------------------------------------------------------------
 
-    /**
-     * Where to send the owner once, to grant the channel.
-     *
-     * `access_type=offline` + `prompt=consent` is what actually returns a refresh
-     * token: without the prompt, Google re-grants a previously consented scope
-     * and omits `refresh_token`, so a re-connect silently yields credentials that
-     * cannot be renewed.
-     */
+    /** Where to send the owner once, to grant the channel. */
     public function authorizationUrl(string $redirectUri, string $state, string $scope): string
     {
         return $this->endpoint('authorize_endpoint').'?'.http_build_query([

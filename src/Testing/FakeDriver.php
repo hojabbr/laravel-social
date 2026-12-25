@@ -16,19 +16,16 @@ use Hojabbr\Social\Values\RateProfile;
 
 /**
  * A driver that publishes nothing, records what it was asked to publish, and
- * returns whatever outcome the test scripted.
- *
- * This is for testing the CALLER: that a rejection releases a claim, that an
- * unknown keeps it, that a caption was composed the way it should be. Testing a
- * real driver is a different job and belongs on the real driver with a faked HTTP
- * layer — a fake that reimplements Instagram's container ladder would only ever
- * prove that the fake agrees with itself.
+ * returns whatever outcome the test scripted. Testing a real driver is a
+ * different job and belongs on the real driver with a faked HTTP layer — a fake
+ * that reimplements Instagram's container ladder would only ever prove that the
+ * fake agrees with itself.
  *
  * It implements `Driver` and NOTHING else on purpose. If it also claimed
- * SupportsDeletion or SupportsTopics, every `instanceof` check in the caller would
- * pass under test and fail in production — the Instagram retraction path, which
- * exists precisely because Instagram cannot delete, would take the wrong branch
- * and the test would call it correct.
+ * SupportsDeletion or SupportsTopics, every `instanceof` check in the caller
+ * would pass under test and fail in production — the Instagram retraction path,
+ * which exists precisely because Instagram cannot delete, would take the wrong
+ * branch and the test would call it correct.
  */
 final class FakeDriver implements Driver
 {
@@ -65,11 +62,7 @@ final class FakeDriver implements Driver
         return $fake;
     }
 
-    /**
-     * Script the next outcome. Called several times, the results are returned in
-     * order and the last one repeats — so a test that publishes twice can make the
-     * first attempt fail without describing the second.
-     */
+    /** Script the next outcome. */
     public function willReturn(PublishResult $result): static
     {
         $this->results[] = $result;

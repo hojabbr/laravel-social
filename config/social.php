@@ -5,20 +5,15 @@
 | Social networks
 |--------------------------------------------------------------------------
 |
-| One entry per network under `networks`, one entry per publishing identity
-| under `accounts`. A network is a transport (its credentials, its API base,
-| its queue); an account is a place to post (an Instagram professional
-| account, a YouTube channel, a Telegram chat).
+| One entry per network under `networks`, one entry per publishing identity under
+| `accounts`. Account keys are the CONSUMER's vocabulary, not the network's.
+| Sahmino keys Instagram by locale ('fa', 'en') because a share is routed by the
+| language of the video it distributes; a network with one identity uses 'default'.
 |
-| Account keys are the CONSUMER's vocabulary, not the network's. Sahmino keys
-| Instagram by locale ('fa', 'en') because a share is routed by the language
-| of the video it distributes; a network with one identity uses 'default'.
-|
-| NOTE for consumers publishing this file: `mergeConfigFrom` merges only the
-| FIRST level of the array, so a published copy must stay the WHOLE file. A
-| nested key you drop is NOT backfilled from the package's copy, and a nested
-| key a later package version adds does not appear until you re-publish.
-|
+| NOTE for consumers publishing this file: `mergeConfigFrom` merges only the FIRST
+| level of the array, so a published copy must stay the WHOLE file. A nested key
+| you drop is NOT backfilled from the package's copy, and a nested key a later
+| package version adds does not appear until you re-publish.
 */
 
 return [

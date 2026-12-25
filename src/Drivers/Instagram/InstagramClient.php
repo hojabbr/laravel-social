@@ -14,24 +14,16 @@ use Illuminate\Support\Facades\Http;
  * on: graph.instagram.com for an Instagram Login token, and graph.facebook.com
  * for a Facebook Login token, the one a Business system user holds.
  *
- * The token decides the host, and nothing in its shape settles which: Instagram's
- * host has accepted tokens beginning `EAA…`, the prefix Facebook's own carry, and
- * refuses a system user's `EAA…` token as unreadable. Instagram's host answers a
- * token it cannot read with `190 Invalid OAuth access token -
- * Cannot parse access token`, before it has done anything, so the same request is
- * sent once more to Facebook's host, and a token Facebook reads is sent there
- * from then on ({@see self::send()}). The container ladder, the reads and the
- * comment writes are the same calls on both hosts, addressed to the same
- * Instagram user id.
+ * Instagram's host answers a token it cannot read with `190 Invalid OAuth
+ * access token - Cannot parse access token`, before it has done anything, so
+ * the same request is sent once more to Facebook's host, and a token Facebook
+ * reads is sent there from then on ({@see self::send()}).
  *
- * No SDK: the whole publishing path is four calls and two reads, and a Graph SDK
- * would be a large dependency to own six URLs.
- *
- * Every method returns the decoded body plus the HTTP status, and NOTHING throws
- * except a genuine transport failure (ConnectionException), which the driver
- * turns into the Unknown outcome. That split is the whole reason this class
- * exists separately from the driver: "Instagram said no" and "we never heard
- * back" have to arrive at the driver as two different things.
+ * Every method returns the decoded body plus the HTTP status, and NOTHING
+ * throws except a genuine transport failure (ConnectionException), which the
+ * driver turns into the Unknown outcome. That split is the whole reason this
+ * class exists separately from the driver: "Instagram said no" and "we never
+ * heard back" have to arrive at the driver as two different things.
  */
 class InstagramClient
 {
@@ -78,20 +70,7 @@ class InstagramClient
 
     /**
      * The one call on this host that refuses a Bearer header.
-     *
-     * `refresh_access_token` is an OAuth operation wearing a Graph URL. The
-     * token is the SUBJECT of the request rather than the authentication for
-     * it, and Meta reads it only from the query string: sent as a header, the
-     * endpoint answers `400 IGApiException code 100 — The parameter
-     * access_token is required`, on both the versioned and unversioned paths.
-     *
-     * That refusal is indistinguishable, at every surface above this line, from
-     * the one a genuinely dead token earns. So a rotation that never once
-     * worked reported "the network refused the renewal" every night, which
-     * reads as an account needing re-consent — and an Instagram long-lived
-     * token is renewable ONLY while it is still valid, so the failure mode of
-     * believing that report is a publishing path that stops dead at sixty days
-     * with no way back but a human re-authorising.
+     * `refresh_access_token` is an OAuth operation wearing a Graph URL.
      *
      * @param  array<string, mixed>  $query
      *
@@ -139,15 +118,13 @@ class InstagramClient
     }
 
     /**
-     * Whether a refusal is Meta's anti-spam block rather than an ordinary error.
-     *
-     * Error 368 ("Action Blocked") with OAuthException code 9 is an undocumented,
-     * account-level judgement about POSTING BEHAVIOUR — it scores burst rate and
-     * repetitive text, not a daily total — and nothing reports whether it has
-     * lifted. It is exposed here as a question rather than an outcome because it
-     * does not change what happened to the request: nothing was created, so it is
-     * still a rejection. What it changes is what the CALLER should do next, which
-     * is stop writing comments for a while.
+     * Whether a refusal is Meta's anti-spam block rather than an ordinary
+     * error. Error 368 ("Action Blocked") with OAuthException code 9 is an
+     * undocumented, account-level judgement about POSTING BEHAVIOUR — it scores
+     * burst rate and repetitive text, not a daily total — and nothing reports
+     * whether it has lifted. It is exposed here as a question rather than an
+     * outcome because it does not change what happened to the request: nothing
+     * was created, so it is still a rejection.
      */
     public static function isSpamBlock(Response $response): bool
     {
@@ -163,15 +140,13 @@ class InstagramClient
     }
 
     /**
-     * Send a request to the host that reads this token.
-     *
-     * A token Facebook's host has read before goes straight there. Otherwise the
-     * request goes to the configured host, and when that host cannot parse the
-     * token at all, the same request goes once more to Facebook's host: nothing
-     * was done on a token that was never read, so a publish is safe to send again.
-     * Facebook's answer stands, and the token is remembered, unless Facebook cannot
-     * parse it either, in which case the first host's refusal is returned as it
-     * came. A transport failure on either host is the caller's, as it was.
+     * Send a request to the host that reads this token. A token Facebook's host
+     * has read before goes straight there. Otherwise the request goes to the
+     * configured host, and when that host cannot parse the token at all, the
+     * same request goes once more to Facebook's host: nothing was done on a
+     * token that was never read, so a publish is safe to send again. Facebook's
+     * answer stands, and the token is remembered, unless Facebook cannot parse
+     * it either, in which case the first host's refusal is returned as it came.
      *
      * @param  Closure(string): Response  $call  the request, given the host's base URL
      *

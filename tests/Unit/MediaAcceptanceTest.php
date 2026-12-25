@@ -6,14 +6,7 @@ use Hojabbr\Social\Values\Media;
 use Hojabbr\Social\Values\PublishRequest;
 use Illuminate\Support\Facades\Http;
 
-/**
- * The declared mime list, enforced.
- *
- * A capability nothing consults is a capability that isn't real: `mimeTypes` used
- * to be published and never checked, so a PNG reached Instagram — which takes
- * JPEG only — and came back as a container error long after the upload, naming a
- * media type the caller never chose. The refusal now happens before any request.
- */
+/** The declared mime list, enforced. The refusal now happens before any request. */
 function instagram(): InstagramDriver
 {
     return new InstagramDriver(

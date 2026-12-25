@@ -7,16 +7,10 @@ use Hojabbr\Social\Enums\Placement;
 /**
  * Everything a driver needs to publish once, and nothing about the caller's
  * domain. This is the whole contract between an application and this package: a
- * request in, a PublishResult out.
- *
- * `$body` is the one text field, because every network has exactly one: a
- * Telegram message, an Instagram caption, a YouTube description. `$title` is
- * separate because only some networks have a second, shorter one.
- *
- * The three booleans are Telegram's and are ignored elsewhere. They are named
- * for the reader's experience rather than for the Bot API parameter they set
- * (`notify`, not `disable_notification`) so a second network that grows the same
- * idea does not inherit an inverted flag.
+ * request in, a PublishResult out. `$body` is the one text field, because every
+ * network has exactly one: a Telegram message, an Instagram caption, a YouTube
+ * description. `$title` is separate because only some networks have a second,
+ * shorter one.
  */
 final readonly class PublishRequest
 {

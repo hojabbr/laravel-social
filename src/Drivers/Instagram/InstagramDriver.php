@@ -24,24 +24,14 @@ use Illuminate\Support\Sleep;
 /**
  * Instagram, through the Content Publishing API, on an Instagram Login token
  * (graph.instagram.com) or a Facebook Login one (graph.facebook.com), such as a
- * Business system user's. The client finds the host a token is read on
- * ({@see InstagramClient::send()}); every call below is the same on both.
+ * Business system user's. Publishing is a container ladder, not an upload: we
+ * hand Instagram a public URL, it FETCHES the file itself, and only then is
+ * there something to publish.
  *
- * Publishing is a container ladder, not an upload: we hand Instagram a public
- * URL, it FETCHES the file itself, and only then is there something to publish.
- * That is why `Capabilities::$pullsMedia` is true — a caller has to expose a
- * reachable URL before it builds the request, and no bytes cross this boundary.
- *
- *   1. POST /{ig-user-id}/media          → a container id
- *   2. GET  /{container-id}?status_code  → IN_PROGRESS until Meta has the file
- *   3. POST /{ig-user-id}/media_publish  → the media id (the post now exists)
- *   4. GET  /{media-id}?permalink        → the post's own URL
- *
- * Step 3 is the ONLY non-idempotent call, and that is what decides the outcome
- * mapping: a failure at step 1 or 2 is Rejected, because a container is not a
- * post and nothing is live. A dropped connection at step 3 is Unknown — a post
- * may exist and a retry would double it. Collapsing those two would be the
- * classic duplicate-on-a-public-account bug.
+ * 1. POST /{ig-user-id}/media → a container id
+ * 2. GET /{container-id}?status_code → IN_PROGRESS until Meta has the file
+ * 3. POST /{ig-user-id}/media_publish → the media id (the post now exists)
+ * 4. GET /{media-id}?permalink → the post's own URL
  *
  * SupportsDeletion is deliberately NOT implemented: `DELETE /{ig-media-id}`
  * answers "This api only supports Instagram API with Facebook login only" on an
@@ -50,9 +40,7 @@ use Illuminate\Support\Sleep;
  * rather than believe a delete it never made.
  *
  * SupportsComments IS implemented, and the pair is not a contradiction: a
- * COMMENT can be deleted on this token type while a POST cannot. Two
- * capabilities, two interfaces — which is exactly why they are two interfaces
- * and not one flag with a comment next to it.
+ * COMMENT can be deleted on this token type while a POST cannot.
  */
 class InstagramDriver extends BaseDriver implements ProvidesAnalytics, RefreshesTokens, SupportsComments
 {
@@ -72,11 +60,10 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
      * The marker that opens the error of a reply Meta refused with an ACTION
      * BLOCK rather than an ordinary error.
      *
-     * A published constant, not a phrase to grep for: the caller's response to an
-     * action block is account-level and lasting (stop writing comments), so both
-     * sides have to agree on how one is recognised, and a string literal repeated
-     * in two repositories is how they stop agreeing. See
-     * {@see InstagramClient::isSpamBlock()} for what an action block actually is.
+     * A published constant, not a phrase to grep for: the caller's response to
+     * an action block is account-level and lasting (stop writing comments), so
+     * both sides have to agree on how one is recognised, and a string literal
+     * repeated in two repositories is how they stop agreeing.
      */
     public const COMMENT_BLOCKED = '[action-blocked]';
 
@@ -424,17 +411,12 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
 
     /**
      * The metric vocabulary is per PLACEMENT, and getting it wrong costs the
-     * whole reading rather than one field.
-     *
-     * `/insights` refuses the entire call when one metric does not apply to the
-     * media: a carousel asked for `ig_reels_avg_watch_time` answers 400 and
-     * returns no reach, no saves and no views either. That is why, on
-     * 2026-09-09, 374 reels had samples and all 36 stories and 27 carousels had
-     * none: the sampler asked every post the same question.
-     *
-     * A story is also EPHEMERAL. It answers for about 24 hours and then its
-     * numbers are gone for good, so a story is sampled the day it is posted or
-     * never.
+     * whole reading rather than one field. `/insights` refuses the entire call
+     * when one metric does not apply to the media: a carousel asked for
+     * `ig_reels_avg_watch_time` answers 400 and returns no reach, no saves and
+     * no views either. A story is also EPHEMERAL. It answers for about 24 hours
+     * and then its numbers are gone for good, so a story is sampled the day it
+     * is posted or never.
      */
     public function mediaMetrics(Account $account, int|string $externalId, ?Placement $placement = null): Metrics
     {
@@ -524,16 +506,14 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
     }
 
     /**
-     * Renew a 60-day long-lived token in place. Instagram's own endpoint, on the
-     * same host, with the token authenticating its own renewal — no app secret
-     * involved and no user interaction.
-     *
-     * Through {@see InstagramClient::getWithTokenInQuery()}, not the ordinary
-     * reader: this is the one endpoint here that takes the token as a query
-     * parameter and rejects it as a header.
+     * Renew a 60-day long-lived token in place. Through
+     * {@see InstagramClient::getWithTokenInQuery()}, not the ordinary reader:
+     * this is the one endpoint here that takes the token as a query parameter
+     * and rejects it as a header.
      *
      * A Facebook Login token has no such endpoint, and a system user's never
-     * expires, so it is confirmed rather than renewed ({@see self::confirmed()}).
+     * expires, so it is confirmed rather than renewed
+     * ({@see self::confirmed()}).
      */
     public function refresh(Account $account): ?Credentials
     {
@@ -790,13 +770,11 @@ class InstagramDriver extends BaseDriver implements ProvidesAnalytics, Refreshes
      * fast posts may be published.
      *
      * Its own profile rather than a change to rateProfile(), because Instagram
-     * governs the two separately: publishing is bounded by a daily quota with no
-     * per-request pacing, while commenting is policed by an undocumented
+     * governs the two separately: publishing is bounded by a daily quota with
+     * no per-request pacing, while commenting is policed by an undocumented
      * anti-spam heuristic that scores BURST RATE and repetitive text (see
      * isSpamBlock()). Folding a comment floor into rateProfile() would silently
      * slow the Reel publisher, which has no such constraint.
-     *
-     * The number is a floor, not a target: the application paces well outside it.
      */
     public function commentRateProfile(): RateProfile
     {
