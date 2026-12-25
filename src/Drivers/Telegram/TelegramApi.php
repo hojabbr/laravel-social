@@ -212,14 +212,11 @@ class TelegramApi
     }
 
     /**
-     * Whether a call that got no response provably never sent its request.
-     *
-     * cURL reports in `request_size` the bytes of request it wrote; Guzzle hands
+     * Whether a call that got no response provably never sent its request. cURL
+     * reports in `request_size` the bytes of request it wrote; Guzzle hands
      * them over in the exception's handler context. A pre-send error with none
      * written means Telegram cannot have seen the message, so the claim may be
-     * released and the post offered again. Anything else (bytes written, an
-     * error that comes after the send, a transport that reports no context)
-     * stays unknown: a message may already be live.
+     * released and the post offered again.
      */
     private function neverSent(TelegramSDKException $exception): bool
     {
@@ -237,17 +234,13 @@ class TelegramApi
 
     /**
      * The public permalink of a message Telegram just accepted, when there is
-     * one to build.
+     * one to build. A link exists only for a chat with a PUBLIC username:
+     * `t.me/c/<id>/…` is the private form, and it opens for members only, so
+     * handing one to a caller that publishes links on a website would print an
+     * address most readers cannot follow.
      *
-     * A link exists only for a chat with a PUBLIC username: `t.me/c/<id>/…` is
-     * the private form, and it opens for members only, so handing one to a
-     * caller that publishes links on a website would print an address most
-     * readers cannot follow. A private group therefore reports null and the
-     * caller shows nothing — the same shape as a network with no permalink.
-     *
-     * In a forum the topic id is part of the path (`t.me/<name>/<topic>/<id>`);
-     * a plain channel has no topic segment. The general topic is thread 1 and
-     * Telegram omits it from its own links, so it is dropped here too.
+     * The general topic is thread 1 and Telegram omits it from its own links,
+     * so it is dropped here too.
      *
      * @param  array<string, mixed>  $message
      */
@@ -299,13 +292,11 @@ class TelegramApi
     }
 
     /**
-     * A transport message with the bot token taken out.
-     *
-     * The Bot API carries the token in the request path, and cURL and Guzzle
-     * quote the whole URL in their failure messages, so an unredacted message
-     * would put the token into a PublishResult that callers store and show,
-     * and into the log. Every message that leaves this class passes through
-     * here. The pattern catches a token this instance did not send as well.
+     * A transport message with the bot token taken out. The Bot API carries the
+     * token in the request path, and cURL and Guzzle quote the whole URL in
+     * their failure messages, so an unredacted message would put the token into
+     * a PublishResult that callers store and show, and into the log. Every
+     * message that leaves this class passes through here.
      */
     public function redact(string $message): string
     {

@@ -110,14 +110,13 @@ abstract class BaseDriver implements Driver
 
     /**
      * The first media this network will not take, phrased as the sentence to
-     * reject with — the declared mime list ENFORCED rather than merely published.
+     * reject with — the declared mime list ENFORCED rather than merely
+     * published.
      *
      * A refusal here beats the same refusal from the network: Instagram accepts
-     * JPEG only, so a PNG that slipped through a conversion step comes back as a
-     * container error minutes later, after the upload, with a message about a
-     * media type the caller never named. An unstated mime type is not refused,
-     * because "I do not know what this file is" is the caller admitting it, and
-     * the network is then the better judge.
+     * JPEG only, so a PNG that slipped through a conversion step comes back as
+     * a container error minutes later, after the upload, with a message about a
+     * media type the caller never named.
      */
     protected function unacceptableMedia(PublishRequest $request): ?string
     {

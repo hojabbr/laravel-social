@@ -80,13 +80,7 @@ class SocialManager
         ));
     }
 
-    /**
-     * Drop a memoised driver so the next resolve reads config again.
-     *
-     * This is what a token refresh calls: a driver caches the credentials it was
-     * built with, so renewing a token without forgetting the driver leaves the
-     * old one in use for the rest of the process.
-     */
+    /** Drop a memoised driver so the next resolve reads config again. */
     public function forget(?string $network = null): static
     {
         if ($network === null) {

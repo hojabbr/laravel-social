@@ -29,19 +29,14 @@ use Throwable;
 
 /**
  * Telegram, as a broadcast channel: one bot posting into one chat, whose forum
- * topics are addressable as `Destination::$topic`.
- *
- * `$body` is HTML, never MarkdownV2 — use `TelegramDriver::escape()` on anything
- * interpolated into it. MarkdownV2 requires escaping eighteen characters
- * (`_ * [ ] ( ) ~ ` > # + - = | { } . !`), which is precisely what financial copy
- * is made of: every decimal price carries a `.`, every range a `-`, every change
- * a `+`. One missed escape is a hard 400 that fail-loops a job — an outage class
- * rather than a bug class. HTML needs three characters escaped that this content
- * essentially never contains.
- *
- * NOTE for anyone routing outbound traffic through a proxy: api.telegram.org is
- * reachable directly from anywhere we run, and sending it through an exit chosen
- * for geoblocked origins only adds a failure mode.
+ * topics are addressable as `Destination::$topic`. `$body` is HTML, never
+ * MarkdownV2 — use `TelegramDriver::escape()` on anything interpolated into it.
+ * MarkdownV2 requires escaping eighteen characters (`_ * [ ] ( ) ~ ` > # + - = |
+ * { } . !`), which is precisely what financial copy is made of: every decimal
+ * price carries a `.`, every range a `-`, every change a `+`. One missed escape
+ * is a hard 400 that fail-loops a job — an outage class rather than a bug
+ * class. HTML needs three characters escaped that this content essentially
+ * never contains.
  */
 class TelegramDriver extends BaseDriver implements SupportsDeletion, SupportsMediaReplacement, SupportsTopics
 {
@@ -212,16 +207,7 @@ class TelegramDriver extends BaseDriver implements SupportsDeletion, SupportsMed
         ]));
     }
 
-    /**
-     * Upload a video, telling Telegram how big it actually is.
-     *
-     * `width`, `height` and `duration` are optional in the Bot API, and omitting
-     * them is exactly the bug this method exists to avoid: with no dimensions the
-     * client has to guess the player's geometry, and it guesses from whatever the
-     * thumbnail looks like. sendPhoto has no such problem because Telegram
-     * measures the JPEG itself — which is why covers rendered correctly while
-     * fullscreen video came out the wrong shape.
-     */
+    /** Upload a video, telling Telegram how big it actually is. */
     private function sendVideo(PublishRequest $request): PublishResult
     {
         $media = $request->firstMedia();
@@ -254,16 +240,14 @@ class TelegramDriver extends BaseDriver implements SupportsDeletion, SupportsMed
     }
 
     /**
-     * Upload several local images as ONE album, caption on the first.
-     *
-     * A multi-page card is pages of one post, not several posts: an album
+     * Upload several local images as ONE album, caption on the first. A
+     * multi-page card is pages of one post, not several posts: an album
      * collapses to a single swipeable message, so a reader cannot meet page 3
      * without page 1, and a forward carries the whole thing.
      *
      * The multipart shape is Telegram's, not the SDK's: `media` is a JSON array
      * whose entries point at `attach://<field>`, and each field is a sibling
-     * multipart part. The SDK's uploadFile() passes a JSON string through
-     * untouched and turns every InputFile into its own part, so the two line up.
+     * multipart part.
      *
      * @param  list<Media>  $images  In page order; Telegram preserves it.
      */
@@ -287,15 +271,12 @@ class TelegramDriver extends BaseDriver implements SupportsDeletion, SupportsMed
                 // the album's caption. A caption on item 2+ is silently dropped.
                 'caption' => $index === 0 ? $request->body : null,
                 'parse_mode' => $index === 0 ? 'HTML' : null,
-                // `show_caption_above_media` rides on the ITEM (InputMediaPhoto),
-                // not on the top-level call the way sendPhoto takes it — put it
-                // at the top level and it is dropped, which reads as Telegram
-                // ignoring it and quietly moves the caption below the album.
-                //
-                // It goes on EVERY item even though only item 0 has a caption:
-                // Telegram validates it album-wide and rejects the whole send
-                // with "must be the same for all messages" when the other items
-                // omit it. Omission is not "no opinion", it reads as false.
+                // `show_caption_above_media` rides on the ITEM
+                // (InputMediaPhoto), not on the top-level call the way
+                // sendPhoto takes it — put it at the top level and it is
+                // dropped, which reads as Telegram ignoring it and quietly
+                // moves the caption below the album. Omission is not "no
+                // opinion", it reads as false.
                 'show_caption_above_media' => $request->bodyAbove,
             ], static fn (mixed $value): bool => $value !== null);
 
@@ -347,15 +328,10 @@ class TelegramDriver extends BaseDriver implements SupportsDeletion, SupportsMed
     /**
      * Swap the photo or video inside one of our own messages, uploading the new
      * file, with the caption sent again because editMessageMedia clears a
-     * caption the new InputMedia omits.
-     *
-     * Built as multipart by hand: the SDK's editMessageMedia() posts form
-     * fields, which cannot carry a file, and its uploadFile() is protected. The
-     * shape is the album's: `media` is a JSON InputMedia whose file fields point
-     * at `attach://<part>`, and each part is a sibling in the same request. A
-     * bot may edit its own messages at any age; the 48-hour window is
-     * deletion's, not editing's. A message deleted by hand answers «message to
-     * edit not found», which is the one refusal reported as `Missing`.
+     * caption the new InputMedia omits. Built as multipart by hand: the SDK's
+     * editMessageMedia() posts form fields, which cannot carry a file, and its
+     * uploadFile() is protected. A bot may edit its own messages at any age;
+     * the 48-hour window is deletion's, not editing's.
      */
     public function replaceMedia(Account $account, int|string $externalId, PublishRequest $request): MediaReplacement
     {
@@ -465,12 +441,10 @@ class TelegramDriver extends BaseDriver implements SupportsDeletion, SupportsMed
 
     /**
      * Push a topic's title and icon, and report whether the topic still exists.
-     *
-     * One call does both jobs on purpose. There is no `getForumTopic` in the Bot
-     * API, so the only way to ask "is this topic still there" is to try something
-     * and read the refusal — and since we have to spend the call anyway, it may
-     * as well be the one that re-asserts the title and icon. That makes a setup
-     * run self-healing for free.
+     * One call does both jobs on purpose. There is no `getForumTopic` in the
+     * Bot API, so the only way to ask "is this topic still there" is to try
+     * something and read the refusal — and since we have to spend the call
+     * anyway, it may as well be the one that re-asserts the title and icon.
      *
      * Tri-state: null means "could not tell" (a network blip), and the caller
      * must NOT treat it as deleted — recreating a topic that is actually alive
@@ -693,17 +667,14 @@ class TelegramDriver extends BaseDriver implements SupportsDeletion, SupportsMed
 
     /**
      * Re-encode a cover into what the Bot API actually accepts as a video
-     * thumbnail: JPEG, at most 320x320, under 200 kB. A rendered 1080x1920 PNG
-     * of a couple of megabytes breaches all three.
-     *
-     * Fit::Contain, not Fit::Crop: the spec is a bounding box, so the aspect must
-     * be preserved or the thumbnail disagrees with the video it labels. The
-     * driver is pinned because spatie/image picks Imagick when it is loaded, and
-     * a silent driver split is a miserable thing to debug later.
+     * thumbnail: JPEG, at most 320x320, under 200 kB. Fit::Contain, not
+     * Fit::Crop: the spec is a bounding box, so the aspect must be preserved or
+     * the thumbnail disagrees with the video it labels. The driver is pinned
+     * because spatie/image picks Imagick when it is loaded, and a silent driver
+     * split is a miserable thing to debug later.
      *
      * Returns a temp path the caller must unlink, or null when there is nothing
-     * usable — Telegram then generates its own thumbnail, which is fine. That
-     * fallback is also what makes spatie/image OPTIONAL rather than required.
+     * usable — Telegram then generates its own thumbnail, which is fine.
      */
     private static function thumbnailWithinSpec(?string $coverPath): ?string
     {

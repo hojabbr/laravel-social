@@ -9,13 +9,9 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * A Facebook Login token, the kind a Business system user holds, on the same
- * Instagram account.
- *
- * Instagram's host cannot read such a token and says so before it has done
- * anything (`190`, "Cannot parse access token"), while Facebook's host serves the
- * same calls for the same Instagram user id. The token's prefix does not tell the
- * two apart (Instagram's host has accepted `EAA…` tokens too), so the host is
- * learned from that refusal, once per token.
+ * Instagram account. Instagram's host cannot read such a token and says so
+ * before it has done anything (`190`, "Cannot parse access token"), while
+ * Facebook's host serves the same calls for the same Instagram user id.
  */
 function facebookLoginDriver(array $network = []): InstagramDriver
 {

@@ -285,11 +285,9 @@ class YouTubeDriver extends BaseDriver implements ProvidesAnalytics, RefreshesTo
     }
 
     /**
-     * A custom thumbnail, when the caller has one and the channel is allowed one.
-     *
-     * Deliberately best-effort: the video is already live, so a failure here is
-     * logged and swallowed. Turning a live video into a failed publish because its
-     * poster did not stick would release the claim and re-upload the video.
+     * A custom thumbnail, when the caller has one and the channel is allowed
+     * one. Deliberately best-effort: the video is already live, so a failure
+     * here is logged and swallowed.
      */
     private function attachThumbnail(PublishRequest $request, string $videoId, string $token): void
     {

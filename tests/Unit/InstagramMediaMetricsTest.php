@@ -6,14 +6,9 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Which metrics a post is asked for, which is decided by what it was published
- * as.
- *
- * `/insights` refuses the WHOLE call when one metric does not apply to the
+ * as. `/insights` refuses the WHOLE call when one metric does not apply to the
  * media, so a carousel asked for a reel's average watch time answers 400 and
- * returns no reach, no saves and no views either. Asking every post the same
- * question is why, on 2026-09-09, 374 reels carried samples and all 36 stories
- * and 27 carousels carried none: two years of numbers that can never be
- * recovered, because none of them is queryable for a past date.
+ * returns no reach, no saves and no views either.
  */
 function metricsDriver(): InstagramDriver
 {
